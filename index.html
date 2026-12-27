@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Willes Little Flower School &amp; College — 1:1 3D World (Kakrail, Dhaka)</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231b3f7a' stroke='%23ffffff' stroke-width='4'/%3E%3Ccircle cx='32' cy='27' r='11' fill='%23c8282b'/%3E%3Ccircle cx='32' cy='27' r='4.5' fill='%23f5c542'/%3E%3Cpath d='M16 44 Q24 39 32 45 Q40 39 48 44 L46 52 Q38 48 32 53 Q26 48 18 52 Z' fill='%23ffffff'/%3E%3C/svg%3E" />
+    <meta name="description" content="Explore a 1:1 metric scale interactive 3D recreation of Willes Little Flower School &amp; College at 85 Kakrail, Dhaka, Bangladesh." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@500;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="canvas-root"></div>
+
+    <!-- Landing / Title Overlay -->
+    <div id="splash-screen">
+      <div class="splash-card">
+        <div class="splash-badge">1:1 METRIC SCALE • 85 KAKRAIL, DHAKA-1000</div>
+        <div class="splash-bn">উইলস লিটল ফ্লাওয়ার স্কুল এন্ড কলেজ</div>
+        <h1 class="splash-title">Willes Little Flower<br /><span>School &amp; College</span></h1>
+        <p class="splash-sub">
+          Walk through the Kakrail Main Gate, cross the foot overbridge, watch a match on the central field, visit the Shaheed Minar &amp; fountain garden, step inside active classrooms, and climb to the rooftop overlooking Segunbagicha.
+        </p>
+
+        <div class="splash-stats">
+          <div class="stat-item">
+            <span class="stat-val">1:1</span>
+            <span class="stat-lbl">OSM Scale (1u = 1m)</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-val">6+</span>
+            <span class="stat-lbl">Campus Blocks &amp; Overbridge</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-val">1956</span>
+            <span class="stat-lbl">Est. Kakrail Campus</span>
+          </div>
+        </div>
+
+        <button id="enter-btn" class="enter-btn">
+          <span>Enter Campus</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </button>
+
+        <div class="splash-controls-hint">
+          <span><b>WASD</b> Walk</span>
+          <span><b>Mouse / Drag</b> Look</span>
+          <span><b>Shift</b> Run</span>
+          <span><b>E</b> Interact / Sit</span>
+          <span><b>F</b> Drone Fly</span>
+          <span><b>T</b> Dhaka Time</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Minimal Glass HUD -->
+    <div id="hud" class="hidden">
+      <!-- Top-Left Location & Era Pill -->
+      <div class="hud-top-left">
+        <div class="location-pill">
+          <div class="loc-dot"></div>
+          <div>
+            <div id="zone-name" class="loc-title">Kakrail Main Gate</div>
+            <div id="zone-sub" class="loc-sub">85 Bir Uttam Samsul Alam Sarak • Floor G</div>
+          </div>
+        </div>
+        <div class="mode-badges">
+          <button id="btn-weather" class="glass-btn" title="Cycle Dhaka Time &amp; Weather (T)">
+            <span id="weather-icon">☀️</span>
+            <span id="weather-label">Morning Shift</span>
+          </button>
+          <button id="btn-fly" class="glass-btn" title="Toggle Drone Free-Fly (F)">
+            <span>🛸</span>
+            <span id="fly-label">Walk</span>
+          </button>
+          <button id="btn-bell" class="glass-btn" title="Ring School Period Bell (B)">
+            <span>🔔</span>
+            <span>Bell</span>
+          </button>
+          <button id="btn-audio" class="glass-btn" title="Toggle Spatial Dhaka Audio">
+            <span id="audio-icon">🔊</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Top-Right 1:1 OSM Mini-Map -->
+      <div class="hud-top-right">
+        <div id="minimap-wrap" class="minimap-wrap">
+          <canvas id="minimap-canvas" width="188" height="188"></canvas>
+          <div class="minimap-compass">N</div>
+          <div class="minimap-scale">1:1 Kakrail Map</div>
+        </div>
+        <div class="floor-picker" id="floor-picker">
+          <span class="fp-label">FLOOR</span>
+          <button class="fp-btn active" data-floor="0">G</button>
+          <button class="fp-btn" data-floor="1">2F</button>
+          <button class="fp-btn" data-floor="2">3F</button>
+          <button class="fp-btn" data-floor="5">6F</button>
+          <button class="fp-btn" data-floor="12">Roof</button>
+        </div>
+      </div>
+
+      <!-- Center Crosshair & Interaction Prompt -->
+      <div id="crosshair" class="crosshair"></div>
+      <div id="interact-prompt" class="interact-prompt hidden">
+        <span class="key-cap">E</span>
+        <span id="interact-text">Sit on wooden bench</span>
+      </div>
+      <div id="toast-msg" class="toast-msg hidden"></div>
+
+      <!-- Info Modal (Notice Board / Plaque / Canteen Menu) -->
+      <div id="info-modal" class="info-modal hidden">
+        <div class="info-card">
+          <div class="info-header">
+            <h3 id="info-title">Notice Board</h3>
+            <button id="info-close" class="info-close">✕</button>
+          </div>
+          <div id="info-body" class="info-body"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Quick-Teleport Bar -->
+      <div class="hud-bottom">
+        <div class="teleport-bar" id="teleport-bar">
+          <button class="tp-btn active" data-tp="gate">1. Main Gate</button>
+          <button class="tp-btn" data-tp="courtyard">2. Courtyard &amp; Field</button>
+          <button class="tp-btn" data-tp="shaheed">3. Shaheed Minar</button>
+          <button class="tp-btn" data-tp="classroom">4. Active Classroom</button>
+          <button class="tp-btn" data-tp="canteen">5. Canteen</button>
+          <button class="tp-btn" data-tp="fountain">6. Fountain Garden</button>
+          <button class="tp-btn" data-tp="overbridge">7. Foot Overbridge</button>
+          <button class="tp-btn" data-tp="rooftop">8. 12F Rooftop</button>
+        </div>
+      </div>
+
+      <!-- Pointer Lock Hint (Desktop) -->
+      <div id="lock-hint" class="lock-hint">Click anywhere to look around • ESC for cursor &amp; map</div>
+
+      <!-- Mobile / Touch Virtual Controls -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div id="joystick-zone" class="joystick-zone">
+          <div class="joystick-base">
+            <div id="joystick-knob" class="joystick-knob"></div>
+          </div>
+        </div>
+        <div class="touch-actions">
+          <button id="touch-interact" class="touch-action-btn hidden">Interact</button>
+          <button id="touch-jump" class="touch-action-btn">Jump</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import osmData from '../data/osmCampus.json';
 import { CollisionWorld } from '../engine/collision';
-import { createDhakaTowerFacadeTexture, createSignTexture } from '../engine/textures';
-import { createTropicalTree } from './campusCore';
+import { createReflectiveDhakaFacadePBR } from '../engine/pbr';
+import { createSignTexture } from '../engine/textures';
+import { BotanicalFoliageFactory } from './foliage';
 import { CampusMaterials } from './materials';
 
 export interface TrafficVehicle {
@@ -15,106 +16,41 @@ export interface TrafficVehicle {
 }
 
 /**
- * Helper: build a colorful iconic Dhaka hood-rickshaw (red/green/gold canopy + wheels + puller).
+ * Cleanly sculpted Dhaka green Bajaj CNG auto-rickshaw (no blocky character figure).
  */
-function createDhakaRickshaw(hoodColor: number): THREE.Group {
+function createDhakaCNG(mats: CampusMaterials): THREE.Group {
   const g = new THREE.Group();
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 0.6, metalness: 0.5 });
-  const hoodMat = new THREE.MeshStandardMaterial({ color: hoodColor, roughness: 0.65 });
-  const goldTrim = new THREE.MeshStandardMaterial({ color: 0xf4c430, roughness: 0.45, metalness: 0.35 });
-  const seatMat = new THREE.MeshStandardMaterial({ color: 0x8c1d24, roughness: 0.7 });
+  const cngGreen = new THREE.MeshStandardMaterial({ color: 0x167844, roughness: 0.34, metalness: 0.38 });
+  const darkRoof = new THREE.MeshStandardMaterial({ color: 0x1d2323, roughness: 0.82 });
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.88 });
 
-  // Frame + body facing +X
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.14, 0.95), darkMat);
-  chassis.position.set(0, 0.48, 0);
-  g.add(chassis);
-
-  // Passenger seat box + painted rear rickshaw-art panel
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.65, 1.02), seatMat);
-  body.position.set(-0.35, 0.82, 0);
-  body.castShadow = true;
-  g.add(body);
-
-  const artPanel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.58, 0.96), goldTrim);
-  artPanel.position.set(-0.87, 0.82, 0);
-  g.add(artPanel);
-
-  // Curved folded hood canopy
-  const hood = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.56, 0.56, 1.06, 10, 1, false, 0, Math.PI),
-    hoodMat
-  );
-  hood.rotation.x = Math.PI / 2;
-  hood.rotation.z = Math.PI / 2;
-  hood.position.set(-0.32, 1.25, 0);
-  hood.castShadow = true;
-  g.add(hood);
-
-  // 3 spoked wheels (2 back, 1 front)
-  const wheelGeo = new THREE.TorusGeometry(0.38, 0.04, 6, 16);
-  for (const wz of [-0.52, 0.52]) {
-    const rw = new THREE.Mesh(wheelGeo, darkMat);
-    rw.position.set(-0.42, 0.38, wz);
-    g.add(rw);
-  }
-  const fw = new THREE.Mesh(wheelGeo, darkMat);
-  fw.position.set(0.88, 0.38, 0);
-  g.add(fw);
-
-  // Rickshaw puller silhouette on front saddle
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0x8d5b3c, roughness: 0.85 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: 0x3b6e8c, roughness: 0.9 });
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.52, 0.34), shirtMat);
-  torso.position.set(0.45, 1.12, 0);
-  torso.rotation.z = -0.22;
-  g.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), skinMat);
-  head.position.set(0.55, 1.48, 0);
-  g.add(head);
-
-  return g;
-}
-
-/**
- * Helper: build a classic Dhaka green CNG auto-rickshaw!
- */
-function createDhakaCNG(): THREE.Group {
-  const g = new THREE.Group();
-  const cngGreen = new THREE.MeshStandardMaterial({ color: 0x168049, roughness: 0.45, metalness: 0.25 });
-  const darkRoof = new THREE.MeshStandardMaterial({ color: 0x1e2524, roughness: 0.8 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x9ec5dc, roughness: 0.15, metalness: 0.2 });
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1d1f21, roughness: 0.85 });
-
-  // Lower green metallic body
-  const lower = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.72, 1.32), cngGreen);
+  const lower = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.68, 1.32), cngGreen);
   lower.position.set(0, 0.62, 0);
   lower.castShadow = true;
   g.add(lower);
 
-  // Curved front nose + headlight
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.68, 1.1), cngGreen);
-  nose.position.set(1.32, 0.62, 0);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.66, 1.12), cngGreen);
+  nose.position.set(1.3, 0.62, 0);
   g.add(nose);
 
-  const windshield = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.58, 1.15), glass);
-  windshield.position.set(1.12, 1.24, 0);
+  const headlight = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 12), mats.warmLight);
+  headlight.rotation.z = Math.PI / 2;
+  headlight.position.set(1.55, 0.66, 0);
+  g.add(headlight);
+
+  const windshield = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.56, 1.14), mats.reflectiveGlass);
+  windshield.position.set(1.12, 1.22, 0);
   windshield.rotation.z = 0.2;
   g.add(windshield);
 
-  // Dark vinyl arched roof + green security grill side bars
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.62, 1.26), darkRoof);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.58, 1.26), darkRoof);
   roof.position.set(-0.1, 1.32, 0);
   roof.castShadow = true;
   g.add(roof);
 
-  // 3 compact wheels
-  const wGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.16, 12);
+  const wGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.16, 14);
   wGeo.rotateX(Math.PI / 2);
-  for (const [wx, wz] of [
-    [-0.85, 0.66],
-    [-0.85, -0.66],
-    [1.1, 0],
-  ]) {
+  for (const [wx, wz] of [[-0.85, 0.66], [-0.85, -0.66], [1.1, 0]]) {
     const w = new THREE.Mesh(wGeo, wheelMat);
     w.position.set(wx, 0.26, wz);
     g.add(w);
@@ -123,50 +59,43 @@ function createDhakaCNG(): THREE.Group {
 }
 
 /**
- * Helper: build a Dhaka city bus or sedan.
+ * Cleanly sculpted Dhaka city bus or glossy metallic sedan with reflective tinted glass.
  */
-function createDhakaVehicle(isBus: boolean, colorHex: number): THREE.Group {
+function createDhakaVehicle(isBus: boolean, colorHex: number, mats: CampusMaterials): THREE.Group {
   const g = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.42, metalness: 0.28 });
-  const winMat = new THREE.MeshStandardMaterial({ color: 0x1e2c3a, roughness: 0.2, metalness: 0.4 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.9 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.28, metalness: 0.45 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1f, roughness: 0.9 });
 
   if (isBus) {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(7.8, 2.45, 2.35), bodyMat);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(8.2, 2.45, 2.38), bodyMat);
     body.position.set(0, 1.65, 0);
     body.castShadow = true;
     g.add(body);
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(7.84, 0.78, 2.38), winMat);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(8.24, 0.82, 2.42), mats.reflectiveGlass);
     strip.position.set(0, 2.1, 0);
     g.add(strip);
-    const wGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.28, 12);
+    const wGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.28, 16);
     wGeo.rotateX(Math.PI / 2);
-    for (const [wx, wz] of [
-      [-2.4, 1.15],
-      [-2.4, -1.15],
-      [2.4, 1.15],
-      [2.4, -1.15],
-    ]) {
+    for (const [wx, wz] of [[-2.5, 1.16], [-2.5, -1.16], [2.5, 1.16], [2.5, -1.16]]) {
       const w = new THREE.Mesh(wGeo, tireMat);
       w.position.set(wx, 0.46, wz);
       g.add(w);
     }
   } else {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.68, 1.72), bodyMat);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.66, 1.74), bodyMat);
     base.position.set(0, 0.62, 0);
     base.castShadow = true;
     g.add(base);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.56, 1.56), winMat);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.56, 1.56), mats.reflectiveGlass);
     cabin.position.set(-0.2, 1.2, 0);
+    cabin.castShadow = true;
     g.add(cabin);
-    const wGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 10);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, 1.52), bodyMat);
+    roof.position.set(-0.22, 1.48, 0);
+    g.add(roof);
+    const wGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 14);
     wGeo.rotateX(Math.PI / 2);
-    for (const [wx, wz] of [
-      [-1.25, 0.85],
-      [-1.25, -0.85],
-      [1.25, 0.85],
-      [1.25, -0.85],
-    ]) {
+    for (const [wx, wz] of [[-1.28, 0.86], [-1.28, -0.86], [1.28, 0.86], [1.28, -0.86]]) {
       const w = new THREE.Mesh(wGeo, tireMat);
       w.position.set(wx, 0.32, wz);
       g.add(w);
@@ -176,14 +105,15 @@ function createDhakaVehicle(isBus: boolean, colorHex: number): THREE.Group {
 }
 
 /**
- * Builds the 1:1 Kakrail & Segunbagicha neighborhood from real OSM polygons & roads,
- * including the WALKABLE Kakrail Foot Overbridge (ref_2), the 18-story Peach & Blue Glass Tower,
- * the 11-story Cream Residential Tower behind Willes, Hotel Razmoni Isha Kha,
- * Mama's Jhalmuri/Tea Stall, Dhaka overhead cables, and animated Kakrail traffic!
+ * Builds the 1:1 Photorealistic Kakrail & Segunbagicha Neighborhood directly from OSM polygons,
+ * with HDR-reflective high-rise glass facades, walkable Kakrail Foot Overbridge with botanical hanging vines,
+ * 18-story Peach & Blue Curtain-Wall Glass Tower (ref_2), 11-story Cream Residential Tower (ref_3/5/7),
+ * Hotel Razmoni Isha Kha, black-and-white Dhaka median, solar streetlights, Mama's cart, and overhead cables!
  */
 export function buildKakrailNeighborhood(
   scene: THREE.Scene,
   mats: CampusMaterials,
+  foliage: BotanicalFoliageFactory,
   collision: CollisionWorld,
   onShowInfo: (title: string, html: string) => void
 ): TrafficVehicle[] {
@@ -195,32 +125,32 @@ export function buildKakrailNeighborhood(
   // 1. BASE DHAKA URBAN TERRAIN & KAKRAIL DUAL-CARRIAGEWAY ROAD
   // =========================================================================
   const worldGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(520, 520),
-    new THREE.MeshStandardMaterial({ color: 0x8e8b84, roughness: 0.94 })
+    new THREE.PlaneGeometry(580, 580),
+    new THREE.MeshStandardMaterial({ color: 0x807d76, roughness: 0.94 })
   );
   worldGround.rotation.x = -Math.PI / 2;
-  worldGround.position.y = -0.02;
+  worldGround.position.y = -0.025;
   worldGround.receiveShadow = true;
   ctxGroup.add(worldGround);
 
-  // Primary Kakrail Road / Bir Uttam Samsul Alam Sarak running East-West in front of Willes (z = 46 to 71)
-  const mainRoadNorth = new THREE.Mesh(new THREE.PlaneGeometry(420, 10.5), mats.asphalt);
+  // Dual carriageway Kakrail Road / Bir Uttam Samsul Alam Sarak
+  const mainRoadNorth = new THREE.Mesh(new THREE.PlaneGeometry(420, 10.6), mats.asphalt);
   mainRoadNorth.rotation.x = -Math.PI / 2;
-  mainRoadNorth.rotation.z = Math.PI / 2; // align dashed lane marks along X
+  mainRoadNorth.rotation.z = Math.PI / 2;
   mainRoadNorth.position.set(10, 0.015, 52.2);
   mainRoadNorth.receiveShadow = true;
   ctxGroup.add(mainRoadNorth);
 
-  const mainRoadSouth = new THREE.Mesh(new THREE.PlaneGeometry(420, 10.5), mats.asphalt);
+  const mainRoadSouth = new THREE.Mesh(new THREE.PlaneGeometry(420, 10.6), mats.asphalt);
   mainRoadSouth.rotation.x = -Math.PI / 2;
   mainRoadSouth.rotation.z = Math.PI / 2;
   mainRoadSouth.position.set(10, 0.015, 65.2);
   mainRoadSouth.receiveShadow = true;
   ctxGroup.add(mainRoadSouth);
 
-  // Footpaths along North (Willes Gate) and South sides of Kakrail Road
-  const northWalk = new THREE.Mesh(new THREE.BoxGeometry(320, 0.16, 4.8), mats.sidewalk);
-  northWalk.position.set(0, 0.08, 44.6);
+  // Concrete sidewalks along Kakrail Road
+  const northWalk = new THREE.Mesh(new THREE.BoxGeometry(320, 0.14, 4.8), mats.sidewalk);
+  northWalk.position.set(0, 0.05, 44.6);
   northWalk.receiveShadow = true;
   ctxGroup.add(northWalk);
 
@@ -229,51 +159,44 @@ export function buildKakrailNeighborhood(
   southWalk.receiveShadow = true;
   ctxGroup.add(southWalk);
 
-  // Iconic Dhaka Black-and-White Striped Road Median + Iron Railings + Solar Street Lamps (exact match to ref_2!)
-  const medianLen = 280;
+  // Iconic Dhaka Black-and-White Striped Road Median + Slotted Metal Fence + Solar Street Lamps (ref_2!)
   const medianZ = 58.7;
-  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xefefef, roughness: 0.85 });
-  const blackMat = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.85 });
+  const whiteCurbMat = new THREE.MeshStandardMaterial({ color: 0xeaeae5, roughness: 0.84 });
+  const blackCurbMat = new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.86 });
   const curbGeo = new THREE.BoxGeometry(2.0, 0.26, 2.2);
   for (let mx = -130; mx <= 130; mx += 2.0) {
-    const curb = new THREE.Mesh(curbGeo, Math.floor(mx / 2) % 2 === 0 ? whiteMat : blackMat);
+    const curb = new THREE.Mesh(curbGeo, Math.floor(mx / 2) % 2 === 0 ? whiteCurbMat : blackCurbMat);
     curb.position.set(mx, 0.13, medianZ);
     curb.receiveShadow = true;
     ctxGroup.add(curb);
   }
-  // Median iron guardrail + solar twin-arm Dhaka street lamps (visible in ref_2!)
-  const railBar = new THREE.Mesh(new THREE.BoxGeometry(medianLen, 0.08, 0.08), mats.galvanizedSteel);
+  const railBar = new THREE.Mesh(new THREE.BoxGeometry(260, 0.07, 0.07), mats.galvanizedSteel);
   railBar.position.set(0, 1.05, medianZ);
   ctxGroup.add(railBar);
 
   for (let lx = -110; lx <= 110; lx += 22) {
-    if (Math.abs(lx - 7) < 5) continue; // leave clearance at overbridge pier
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 7.6, 8), mats.galvanizedSteel);
-    pole.position.set(lx, 3.8, medianZ);
+    if (Math.abs(lx - 7) < 5) continue;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 7.8, 10), mats.galvanizedSteel);
+    pole.position.set(lx, 3.9, medianZ);
+    pole.castShadow = true;
     ctxGroup.add(pole);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 2.8), mats.galvanizedSteel);
-    arm.position.set(lx, 7.3, medianZ);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 2.9), mats.galvanizedSteel);
+    arm.position.set(lx, 7.45, medianZ);
     ctxGroup.add(arm);
-    // Solar panel perched on top (just like ref_2!)
     const solar = new THREE.Mesh(
-      new THREE.BoxGeometry(0.9, 0.06, 0.65),
-      new THREE.MeshStandardMaterial({ color: 0x1a3052, roughness: 0.25, metalness: 0.6 })
+      new THREE.BoxGeometry(0.95, 0.06, 0.68),
+      new THREE.MeshStandardMaterial({ color: 0x182d4d, roughness: 0.2, metalness: 0.72 })
     );
-    solar.position.set(lx, 7.85, medianZ);
-    solar.rotation.x = 0.25;
+    solar.position.set(lx, 8.0, medianZ);
+    solar.rotation.x = 0.26;
     ctxGroup.add(solar);
-    // Median shrubs
-    const shrub = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 0), mats.foliageDark);
-    shrub.position.set(lx + 6, 0.65, medianZ);
-    ctxGroup.add(shrub);
   }
 
-  // Secondary Real OSM Roads (Segunbagicha Road, Kakrail More Road, Petrol Pump Rd, Service Lanes)
+  // Secondary Real OSM Roads (Segunbagicha Road, Kakrail More, Petrol Pump Road)
   for (const rd of osmData.roads) {
     if (rd.bridge || rd.hw === 'footway') continue;
-    const pts = rd.pts as [number, number][];
-    // Skip main Kakrail Road centerlines already laid cleanly above
     if (rd.id === 300655365 || rd.id === 23243013) continue;
+    const pts = rd.pts as [number, number][];
     const w = rd.hw === 'primary' ? 11.5 : rd.hw === 'tertiary' ? 8.0 : rd.hw === 'residential' ? 7.2 : 5.0;
     for (let i = 0; i < pts.length - 1; i++) {
       const [x1, z1] = pts[i];
@@ -289,128 +212,112 @@ export function buildKakrailNeighborhood(
     }
   }
 
-  // Segunbagicha Road & Kakrail More Street Direction Signboard!
+  // Segunbagicha / Kakrail Road Green Signboard
   const streetSign = new THREE.Mesh(
     new THREE.BoxGeometry(3.4, 1.1, 0.12),
     new THREE.MeshStandardMaterial({
-      map: createSignTexture('← SEGUNBAGICHA   |   KAKRAIL MORE →', 'Bir Uttam Samsul Alam Sarak • Dhaka-1000', '#0b6e4f', '#ffffff', '#ffffff'),
-      roughness: 0.4,
+      map: createSignTexture('← SEGUNBAGICHA   |   KAKRAIL MORE →', 'Bir Uttam Samsul Alam Sarak • Dhaka-1000', '#0a694b', '#ffffff', '#ffffff'),
+      roughness: 0.36,
     })
   );
   streetSign.position.set(-46, 4.2, 46.2);
   ctxGroup.add(streetSign);
-  const sPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4.4, 8), mats.galvanizedSteel);
+  const sPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4.4, 10), mats.galvanizedSteel);
   sPole.position.set(-46, 2.2, 46.2);
   ctxGroup.add(sPole);
 
   // =========================================================================
-  // 2. WALKABLE ICONIC KAKRAIL FOOT OVERBRIDGE (OSM way 941966398 + ref_2!)
-  //    Spans z = 44.2 (North / Willes side) to z = 73.2 (South side) at x = +7.0!
-  //    Deck elevation = 5.4m, fully walkable stairs on both ends!
+  // 2. WALKABLE ICONIC KAKRAIL FOOT OVERBRIDGE (OSM way 941966398 + exact ref_2!)
   // =========================================================================
   const obX = 7.0;
   const obY = 5.4;
   const obMinZ = 44.2;
   const obMaxZ = 73.2;
-  const obSpan = obMaxZ - obMinZ; // 29.0m
-  const obMidZ = (obMinZ + obMaxZ) / 2; // 58.7
+  const obSpan = obMaxZ - obMinZ;
+  const obMidZ = (obMinZ + obMaxZ) / 2;
   const obW = 3.2;
 
-  // Main elevated bridge deck + walkable surface
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(obW, 0.35, obSpan), mats.courtyardConcrete);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(obW, 0.34, obSpan), mats.courtyardConcrete);
   deck.position.set(obX, obY - 0.17, obMidZ);
   deck.castShadow = true;
   deck.receiveShadow = true;
   ctxGroup.add(deck);
   collision.addFloor(obX - obW / 2, obX + obW / 2, obMinZ - 1.5, obMaxZ + 1.5, obY, 'Kakrail Foot Overbridge');
 
-  // Heavy grey steel bridge girders & safety railings along both edges
   for (const side of [-1, 1]) {
     const sx = obX + side * (obW / 2 + 0.08);
-    const girder = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.95, obSpan), mats.corrugatedRoof);
-    girder.position.set(sx, obY - 0.08, obMidZ);
+    // Steel structural I-beam girder along deck edge
+    const girder = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.92, obSpan), mats.corrugatedRoof);
+    girder.position.set(sx, obY - 0.1, obMidZ);
     girder.castShadow = true;
     ctxGroup.add(girder);
 
-    // Upper horizontal hand-railings
-    const railTop = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, obSpan), mats.galvanizedSteel);
-    railTop.position.set(sx, obY + 1.15, obMidZ);
-    ctxGroup.add(railTop);
-    const railMid = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, obSpan), mats.galvanizedSteel);
-    railMid.position.set(sx, obY + 0.72, obMidZ);
-    ctxGroup.add(railMid);
-
-    // Collision guardrails on the overbridge so you don't fall off!
+    // Sleek galvanized tubular handrails (3 horizontal rails + vertical balusters)
+    for (const ry of [0.55, 0.85, 1.15]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.055, obSpan), mats.galvanizedSteel);
+      rail.position.set(sx, obY + ry, obMidZ);
+      ctxGroup.add(rail);
+    }
     collision.addWallBox(sx, obY + 0.7, obMidZ, 0.25, 1.4, obSpan - 3.6);
 
-    // Signature hanging planter boxes & drooping Dhaka foliage along the bridge side (exact detail from ref_2!)
-    for (let pz = obMinZ + 3.0; pz <= obMaxZ - 3.0; pz += 3.2) {
-      const pot = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.28, 1.8), mats.gateCanopy);
-      pot.position.set(sx + side * 0.26, obY + 0.12, pz);
+    // Authentic Hanging Planter Boxes + REAL Botanical Drooping Vines along both sides (exact ref_2!)
+    for (let pz = obMinZ + 2.8; pz <= obMaxZ - 2.8; pz += 3.2) {
+      const pot = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 2.2), mats.rawConcrete);
+      pot.position.set(sx + side * 0.26, obY + 0.14, pz);
       ctxGroup.add(pot);
-      const plant = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.42, 0),
-        Math.round(pz) % 2 === 0 ? mats.foliageBright : new THREE.MeshStandardMaterial({ color: 0x8f7d42, roughness: 0.92 })
-      );
-      plant.position.set(sx + side * 0.34, obY + 0.16, pz);
-      plant.scale.set(0.7, 1.1, 1.6);
-      ctxGroup.add(plant);
+      const vineSheet = foliage.createIvyCurtain(2.4, 1.45);
+      vineSheet.position.set(sx + side * 0.44, obY - 0.18, pz);
+      vineSheet.rotation.y = Math.PI / 2;
+      ctxGroup.add(vineSheet);
     }
   }
 
-  // Curved Arched Corrugated Grey Tunnel Roof OVERHEAD over the entire Foot Overbridge (exact match to ref_2!)
+  // Curved Arched Corrugated Silver-Grey Roof OVERHEAD + Steel Roof Ribs (exact ref_2!)
   const obRoof = new THREE.Mesh(
-    new THREE.CylinderGeometry(obW * 0.62, obW * 0.62, obSpan + 1.2, 18, 1, true, Math.PI / 2, Math.PI),
+    new THREE.CylinderGeometry(obW * 0.62, obW * 0.62, obSpan + 1.2, 22, 1, true, Math.PI / 2, Math.PI),
     new THREE.MeshStandardMaterial({
-      color: 0xb7bec6,
-      roughness: 0.52,
-      metalness: 0.42,
+      color: 0xbac2ca,
+      roughness: 0.45,
+      metalness: 0.52,
       side: THREE.DoubleSide,
     })
   );
   obRoof.rotation.x = Math.PI / 2;
-  obRoof.position.set(obX, obY + 2.35, obMidZ);
+  obRoof.position.set(obX, obY + 2.38, obMidZ);
   obRoof.castShadow = true;
   ctxGroup.add(obRoof);
 
-  // Roof rib arches & support stanchions
   for (let rz = obMinZ; rz <= obMaxZ; rz += 3.6) {
     for (const side of [-1, 1]) {
-      const stanchion = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.3, 0.1), mats.galvanizedSteel);
-      stanchion.position.set(obX + side * (obW / 2), obY + 1.15, rz);
+      const stanchion = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.38, 0.09), mats.galvanizedSteel);
+      stanchion.position.set(obX + side * (obW / 2), obY + 1.19, rz);
       ctxGroup.add(stanchion);
     }
   }
 
-  // Green Dhaka road signage mounted on the bridge side (ref_2!)
+  // Green Dhaka Traffic Signboard mounted on Overbridge side (ref_2!)
   const obSign = new THREE.Mesh(
     new THREE.BoxGeometry(0.12, 1.05, 3.2),
     new THREE.MeshStandardMaterial({
-      map: createSignTexture('WILLES LITTLE FLOWER', 'Kakrail Crossing • Use Foot Overbridge', '#0c7c48', '#ffffff', '#ffffff'),
-      roughness: 0.38,
+      map: createSignTexture('WILLES LITTLE FLOWER', 'Kakrail Crossing • Use Foot Overbridge', '#0a7a46', '#ffffff', '#ffffff'),
+      roughness: 0.36,
     })
   );
-  obSign.position.set(obX - obW / 2 - 0.25, obY + 0.85, obMinZ + 4.5);
+  obSign.position.set(obX - obW / 2 - 0.25, obY + 0.92, obMinZ + 4.5);
   ctxGroup.add(obSign);
 
-  // Steel H-Column Support Piers on North curb, Center Median, and South curb
+  // Support Piers on curbs & median
   for (const pierZ of [obMinZ + 1.2, medianZ, obMaxZ - 1.2]) {
     for (const side of [-1, 1]) {
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.48, obY, 0.48), mats.corrugatedRoof);
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.46, obY, 0.46), mats.corrugatedRoof);
       pier.position.set(obX + side * 1.35, obY / 2, pierZ);
       pier.castShadow = true;
       ctxGroup.add(pier);
     }
   }
 
-  // WALKABLE NORTH STAIRCASE (goes West from x = +7.0 down to x = -4.5 right beside Willes Main Gate! OSM way 941966397)
-  const buildBridgeStairs = (
-    startX: number,
-    endX: number,
-    zCenter: number,
-    yStart: number,
-    yEnd: number
-  ) => {
+  // Walkable Steel Staircases on North & South Ends of the Overbridge
+  const buildBridgeStairs = (startX: number, endX: number, zCenter: number, yStart: number, yEnd: number) => {
     const steps = 26;
     const minX = Math.min(startX, endX);
     const maxX = Math.max(startX, endX);
@@ -418,8 +325,8 @@ export function buildKakrailNeighborhood(
       const t = (s + 0.5) / steps;
       const sx = THREE.MathUtils.lerp(startX, endX, t);
       const sy = THREE.MathUtils.lerp(yStart, yEnd, t);
-      const step = new THREE.Mesh(new THREE.BoxGeometry((maxX - minX) / steps + 0.08, 0.2, 2.2), mats.corrugatedRoof);
-      step.position.set(sx, sy - 0.1, zCenter);
+      const step = new THREE.Mesh(new THREE.BoxGeometry((maxX - minX) / steps + 0.08, 0.18, 2.2), mats.corrugatedRoof);
+      step.position.set(sx, sy - 0.09, zCenter);
       step.castShadow = true;
       step.receiveShadow = true;
       ctxGroup.add(step);
@@ -435,61 +342,50 @@ export function buildKakrailNeighborhood(
       'Overbridge Stairs'
     );
   };
-
-  // North stairs descend from x=+5.4 (y=5.4m) westward to x=-5.6 (y=0.1m) along z=44.6!
   buildBridgeStairs(5.6, -5.8, 44.6, obY, 0.08);
-  // South stairs descend from x=+8.4 (y=5.4m) eastward to x=+19.8 (y=0.1m) along z=72.6!
   buildBridgeStairs(8.4, 19.8, 72.6, obY, 0.08);
 
   // =========================================================================
-  // 3. MAMA'S STREET-SIDE JHALMURI / FUCHKA & TEA CART OUTSIDE MAIN GATE!
+  // 3. MAMA'S STREET-SIDE JHALMURI / FUCHKA & TEA CART OUTSIDE MAIN GATE
   // =========================================================================
-  const cartX = -22.2;
+  const cartX = -22.4;
   const cartZ = 44.8;
   const cart = new THREE.Group();
-  cart.position.set(cartX, 0.16, cartZ);
+  cart.position.set(cartX, 0.14, cartZ);
   ctxGroup.add(cart);
 
   const cartBody = new THREE.Mesh(
-    new THREE.BoxGeometry(1.9, 0.95, 1.1),
-    new THREE.MeshStandardMaterial({ color: 0x267352, roughness: 0.7 })
+    new THREE.BoxGeometry(1.9, 0.92, 1.08),
+    new THREE.MeshStandardMaterial({ color: 0x20684a, roughness: 0.58, metalness: 0.25 })
   );
   cartBody.position.y = 0.72;
   cartBody.castShadow = true;
   cart.add(cartBody);
 
   const cartCanopy = new THREE.Mesh(
-    new THREE.BoxGeometry(2.2, 0.1, 1.4),
-    new THREE.MeshStandardMaterial({ color: 0x2c6db8, roughness: 0.75 })
+    new THREE.BoxGeometry(2.2, 0.08, 1.42),
+    new THREE.MeshStandardMaterial({ color: 0x2862a8, roughness: 0.72 })
   );
   cartCanopy.position.y = 2.15;
+  cartCanopy.castShadow = true;
   cart.add(cartCanopy);
 
-  for (const [px, pz] of [
-    [-0.9, -0.5],
-    [0.9, -0.5],
-    [-0.9, 0.5],
-    [0.9, 0.5],
-  ]) {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), mats.woodDark);
+  for (const [px, pz] of [[-0.9, -0.5], [0.9, -0.5], [-0.9, 0.5], [0.9, 0.5]]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.5, 8), mats.woodDark);
     p.position.set(px, 1.45, pz);
     cart.add(p);
   }
-  const cartGlass = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.48, 0.65), mats.glassWindow);
+  const cartGlass = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.46, 0.64), mats.clearGlass);
   cartGlass.position.set(0, 1.42, 0);
   cart.add(cartGlass);
 
-  // Classic red & blue Dhaka plastic stools around Mama's cart
-  for (const [sx, sz, col] of [
-    [-1.4, 0.9, 0xc82828],
-    [1.3, 0.8, 0x2262b5],
-    [0.1, 1.35, 0xc82828],
-  ]) {
+  for (const [sx, sz, col] of [[-1.35, 0.88, 0xb82626], [1.28, 0.82, 0x2158a6], [0.08, 1.32, 0xb82626]]) {
     const stool = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.2, 0.24, 0.44, 10),
-      new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 })
+      new THREE.CylinderGeometry(0.19, 0.23, 0.43, 12),
+      new THREE.MeshStandardMaterial({ color: col, roughness: 0.42 })
     );
-    stool.position.set(sx, 0.22, sz);
+    stool.position.set(sx, 0.215, sz);
+    stool.castShadow = true;
     cart.add(stool);
   }
   collision.addWallBox(cartX, 1.1, cartZ, 2.0, 2.2, 1.2);
@@ -497,104 +393,98 @@ export function buildKakrailNeighborhood(
     id: 'mamas-cart',
     position: new THREE.Vector3(cartX, 1.2, cartZ + 1.0),
     radius: 3.0,
-    prompt: "Visit Mama's Fuchka, Chotpoti & Jhalmuri Cart",
+    prompt: "Check Mama's Fuchka & Jhalmuri Cart",
     onInteract: () =>
       onShowInfo(
         "Kakrail Gate Mama's Street Cart",
-        `<p>No dismissal at Willes Little Flower is complete without stopping right outside the gate!</p>
-         <ul>
-           <li><strong>Extra-spicy Jhalmuri (ঝালমুড়ি)</strong> with chanachur &amp; mustard oil — ৳20</li>
+        `<ul>
+           <li><strong>Extra-spicy Jhalmuri (ঝালমুড়ি)</strong> — ৳20</li>
            <li><strong>Crispy Fuchka &amp; Doi Fuchka (ফুচকা)</strong> — ৳40</li>
            <li><strong>Achar (জলপাই / তেঁতুল আচার)</strong> — ৳10</li>
-           <li><strong>Tong Cha (মাল্টি-লেয়ার দুধ চা)</strong> — ৳15</li>
+           <li><strong>Tong Milk Tea (দুধ চা)</strong> — ৳15</li>
          </ul>`
       ),
   });
 
   // =========================================================================
-  // 4. DHAKA OVERHEAD UTILITY POLES & CRISSCROSSING CABLES (exact ref_1 & ref_6!)
+  // 4. DHAKA OVERHEAD UTILITY POLES & CRISSCROSSING CABLES + BOTANICAL TREES (ref_1, ref_2, ref_6!)
   // =========================================================================
-  const cableMat = new THREE.LineBasicMaterial({ color: 0x16191e });
+  const cableMat = new THREE.LineBasicMaterial({ color: 0x14171c });
   const poleXs = [-45, -24.5, -1.5, 22, 48];
   for (let i = 0; i < poleXs.length; i++) {
     const px = poleXs[i];
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 9.2, 8), mats.courtyardConcrete);
-    pole.position.set(px, 4.6, 44.2);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.21, 9.4, 10), mats.rawConcrete);
+    pole.position.set(px, 4.7, 44.2);
     pole.castShadow = true;
     ctxGroup.add(pole);
-    const crossBar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.4), mats.darkSteel);
-    crossBar.position.set(px, 8.2, 44.2);
+    const crossBar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.45), mats.darkSteel);
+    crossBar.position.set(px, 8.3, 44.2);
     ctxGroup.add(crossBar);
 
     if (i < poleXs.length - 1) {
       const nextX = poleXs[i + 1];
-      for (let c = 0; c < 4; c++) {
-        const yOff = 7.1 + c * 0.34;
-        const zOff = 44.2 + (c - 1.5) * 0.22;
+      for (let c = 0; c < 5; c++) {
+        const yOff = 6.95 + c * 0.32;
+        const zOff = 44.2 + (c - 2) * 0.2;
         const curve = new THREE.QuadraticBezierCurve3(
           new THREE.Vector3(px, yOff, zOff),
-          new THREE.Vector3((px + nextX) / 2, yOff - 0.85 - (c % 2) * 0.25, zOff),
+          new THREE.Vector3((px + nextX) / 2, yOff - 0.85 - (c % 2) * 0.26, zOff),
           new THREE.Vector3(nextX, yOff, zOff)
         );
-        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(12)), cableMat);
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(16)), cableMat);
         ctxGroup.add(line);
       }
     }
   }
 
-  // Roadside shade trees along Kakrail Road (visible in ref_2!)
-  for (const [tx, tz] of [
-    [-42, 43.5],
-    [-34, 73.8],
-    [-12, 74.0],
+  // Lush Botanical Shade Trees along Kakrail Road (exact ref_2!)
+  [
+    [-42, 43.2],
+    [-34, 74.2],
+    [-12, 74.2],
     [28, 74.2],
-    [42, 44.5],
-    [-58, 73.5],
-  ]) {
-    const t = createTropicalTree(mats, 8.5, 3.8, Math.abs(tx) % 4 === 2);
+    [42, 44.4],
+    [-58, 73.8],
+  ].forEach(([tx, tz], idx) => {
+    const t = foliage.createTree(8.8, 4.1, idx % 3 === 1, idx + 40);
     t.position.set(tx, 0, tz);
     ctxGroup.add(t);
-  }
+  });
 
   // =========================================================================
-  // 5. ALL 171 REAL 1:1 OPENSTREETMAP SURROUNDING KAKRAIL BUILDINGS!
+  // 5. ALL 171 REAL 1:1 OSM SURROUNDING KAKRAIL BUILDINGS WITH HDR-REFLECTIVE PBR FACADES!
   // =========================================================================
-  // Authentic Dhaka urban palette textures (matching real photo colors!)
+  const makeReflMat = (wall: string, accent: string, glass: string, cols = 4, rows = 4) => {
+    const pbr = createReflectiveDhakaFacadePBR(wall, accent, glass, cols, rows);
+    return new THREE.MeshStandardMaterial({
+      map: pbr.map,
+      roughnessMap: pbr.roughnessMap,
+      metalnessMap: pbr.metalnessMap,
+      roughness: 1.0,
+      metalness: 0.72,
+    });
+  };
+
   const facadeBank = [
-    new THREE.MeshStandardMaterial({ map: createDhakaTowerFacadeTexture('#e2d8c5', '#c8bba4', '#26384a', 4, 4), roughness: 0.78 }),
-    new THREE.MeshStandardMaterial({ map: createDhakaTowerFacadeTexture('#d2d8de', '#9aa6b4', '#243a52', 4, 4), roughness: 0.74 }),
-    new THREE.MeshStandardMaterial({ map: createDhakaTowerFacadeTexture('#c99474', '#9e6848', '#223344', 4, 4), roughness: 0.8 }),
-    new THREE.MeshStandardMaterial({ map: createDhakaTowerFacadeTexture('#d9c89e', '#bda87a', '#2b3a48', 5, 4), roughness: 0.78 }),
-    new THREE.MeshStandardMaterial({ map: createDhakaTowerFacadeTexture('#bfc6cc', '#8894a0', '#1d3654', 4, 4), roughness: 0.72 }),
+    makeReflMat('#dfd5c3', '#c2b59d', '#1c2f42', 4, 4),
+    makeReflMat('#cfd6dd', '#97a4b2', '#19324d', 4, 4),
+    makeReflMat('#c48f6e', '#996547', '#1a2c3d', 4, 4),
+    makeReflMat('#d9c89f', '#baa577', '#203140', 5, 4),
+    makeReflMat('#bcc4cc', '#8793a0', '#162f4d', 4, 4),
   ];
 
-  // Hero texture 1: 18-story Peach/Terracotta & Blue-Glass Tower across Kakrail Road (way 226516698, seen on left of ref_2!)
-  const peachTowerMat = new THREE.MeshStandardMaterial({
-    map: createDhakaTowerFacadeTexture('#d59563', '#235c9c', '#2965a8', 4, 6),
-    roughness: 0.48,
-    metalness: 0.25,
-  });
+  // Hero 1: 18-story Peach/Terracotta & Reflective Blue-Glass High-Rise across Kakrail Rd (way 226516698, ref_2!)
+  const peachTowerMat = makeReflMat('#d2915e', '#b57445', '#1d5a9e', 4, 6);
+  // Hero 2: 11-story Cream-Yellow Residential Tower directly behind Willes Brick Wings (way 1097177336, ref_3/5/7!)
+  const northCreamTowerMat = makeReflMat('#e8d7a6', '#c9b682', '#232b34', 5, 5);
+  // Hero 3: Hotel Razmoni Isha Kha (way 298104426, east of campus!)
+  const razmoniMat = makeReflMat('#d5dae0', '#2b5887', '#1a3f66', 5, 5);
 
-  // Hero texture 2: 11-story Cream-Yellow Residential Tower directly north of Willes Brick Wing (way 1097177336, seen in ref_3/5/7!)
-  const northCreamTowerMat = new THREE.MeshStandardMaterial({
-    map: createDhakaTowerFacadeTexture('#ead9a7', '#c7b480', '#2c3138', 5, 5),
-    roughness: 0.76,
-  });
-
-  // Hero texture 3: Hotel Razmoni Isha Kha (way 298104426, 10 stories east of campus!)
-  const razmoniMat = new THREE.MeshStandardMaterial({
-    map: createDhakaTowerFacadeTexture('#d5d9df', '#2d5c8c', '#1e4266', 5, 5),
-    roughness: 0.52,
-    metalness: 0.2,
-  });
-
-  const roofCapMat = new THREE.MeshStandardMaterial({ color: 0x8d8f92, roughness: 0.9 });
+  const roofCapMat = new THREE.MeshStandardMaterial({ color: 0x86888c, roughness: 0.92 });
 
   for (const b of osmData.surrounding) {
     const pts = b.pts as [number, number][];
     if (pts.length < 3) continue;
-
-    // Exclude anything overlapping inside the core Willes courtyard bounds
     const [cx, cz] = b.center;
     if (cx > -34 && cx < 38 && cz > -62 && cz < 40) continue;
 
@@ -609,7 +499,6 @@ export function buildKakrailNeighborhood(
     const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
 
-    // Normalize side UVs into ~12m tiles so windows stay realistic 1:1 scale!
     const uv = geo.attributes.uv;
     for (let i = 0; i < uv.count; i++) {
       uv.setXY(i, uv.getX(i) / 14, uv.getY(i) / 13.5);
@@ -621,13 +510,33 @@ export function buildKakrailNeighborhood(
     else if (b.id === 298104426) wallMat = razmoniMat;
 
     const mesh = new THREE.Mesh(geo, [roofCapMat, wallMat]);
-    // Cast shadows only for nearby hero buildings (saves shadow map GPU time!)
     const dist = Math.hypot(cx, cz);
     mesh.castShadow = dist < 115;
     mesh.receiveShadow = true;
     ctxGroup.add(mesh);
 
-    // Add bounding collision for nearby street buildings (<110m)
+    // Extra 3D architectural realism for the 18-story Peach & Blue Curtain-Wall Tower across Kakrail Rd (ref_2!)
+    if (b.id === 226516698) {
+      const curtainGlass = new THREE.Mesh(
+        new THREE.BoxGeometry(9.5, h - 2, 1.2),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x1a5696,
+          roughness: 0.06,
+          metalness: 0.35,
+          reflectivity: 1.0,
+          clearcoat: 1.0,
+        })
+      );
+      curtainGlass.position.set(cx - 4.5, h / 2, cz - 13.0);
+      ctxGroup.add(curtainGlass);
+    }
+    // Rooftop penthouse & parapet crown on the 11-story Cream Residential Tower behind Willes (ref_3/5/7!)
+    if (b.id === 1097177336) {
+      const pent = new THREE.Mesh(new THREE.BoxGeometry(12, 3.2, 7), mats.rawConcrete);
+      pent.position.set(cx, h + 1.6, cz);
+      ctxGroup.add(pent);
+    }
+
     if (dist < 110) {
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
       for (const [px, pz] of pts) {
@@ -640,7 +549,7 @@ export function buildKakrailNeighborhood(
     }
   }
 
-  // Landmark Rooftop Sign on Hotel Razmoni Isha Kha (`x = 65, z = 16, y = 34m`)
+  // Hotel Razmoni Isha Kha Illuminated Landmark Rooftop Sign
   const razSign = new THREE.Mesh(
     new THREE.BoxGeometry(14.0, 2.4, 0.25),
     new THREE.MeshStandardMaterial({
@@ -653,35 +562,25 @@ export function buildKakrailNeighborhood(
   ctxGroup.add(razSign);
 
   // =========================================================================
-  // 6. ANIMATED DHAKA TRAFFIC ON KAKRAIL ROAD (Rickshaws, CNGs, Buses, Cars!)
+  // 6. CLEAN ANIMATED DHAKA TRAFFIC ON KAKRAIL ROAD (CNGs, Sedans, Buses)
   // =========================================================================
   const vehicles: TrafficVehicle[] = [];
-  const hoodColors = [0xc9252c, 0x168049, 0xd4961a, 0x265999, 0xa8286b];
-
-  // Westbound lane (z = 49.6 to 54.4, dir = -1) & Eastbound lane (z = 62.6 to 67.6, dir = +1)
-  const spawnList: { kind: 'rickshaw' | 'cng' | 'car' | 'bus'; laneZ: number; dir: 1 | -1; x: number; speed: number }[] = [
-    { kind: 'rickshaw', laneZ: 49.4, dir: -1, x: -28, speed: 3.2 },
-    { kind: 'rickshaw', laneZ: 49.6, dir: -1, x: 18, speed: 3.5 },
-    { kind: 'rickshaw', laneZ: 49.4, dir: -1, x: 64, speed: 3.0 },
-    { kind: 'cng', laneZ: 52.8, dir: -1, x: -6, speed: 7.5 },
-    { kind: 'cng', laneZ: 53.0, dir: -1, x: 46, speed: 8.2 },
-    { kind: 'car', laneZ: 55.2, dir: -1, x: -55, speed: 10.5 },
-    { kind: 'bus', laneZ: 54.8, dir: -1, x: 88, speed: 7.2 },
-
-    { kind: 'rickshaw', laneZ: 68.0, dir: 1, x: -44, speed: 3.3 },
-    { kind: 'rickshaw', laneZ: 67.8, dir: 1, x: 12, speed: 3.6 },
-    { kind: 'cng', laneZ: 64.6, dir: 1, x: -72, speed: 8.0 },
-    { kind: 'cng', laneZ: 64.8, dir: 1, x: 32, speed: 7.6 },
-    { kind: 'car', laneZ: 62.4, dir: 1, x: -16, speed: 10.8 },
-    { kind: 'bus', laneZ: 63.0, dir: 1, x: -95, speed: 6.8 },
+  const spawnList: { kind: 'cng' | 'car' | 'bus'; laneZ: number; dir: 1 | -1; x: number; speed: number }[] = [
+    { kind: 'cng', laneZ: 50.4, dir: -1, x: -34, speed: 6.8 },
+    { kind: 'cng', laneZ: 50.6, dir: -1, x: 32, speed: 7.4 },
+    { kind: 'car', laneZ: 54.4, dir: -1, x: -58, speed: 10.2 },
+    { kind: 'bus', laneZ: 54.2, dir: -1, x: 85, speed: 6.8 },
+    { kind: 'cng', laneZ: 66.8, dir: 1, x: -72, speed: 7.5 },
+    { kind: 'cng', laneZ: 66.6, dir: 1, x: 26, speed: 7.1 },
+    { kind: 'car', laneZ: 63.0, dir: 1, x: -22, speed: 10.5 },
+    { kind: 'bus', laneZ: 63.2, dir: 1, x: -102, speed: 6.6 },
   ];
 
   spawnList.forEach((sp, idx) => {
-    let vg: THREE.Group;
-    if (sp.kind === 'rickshaw') vg = createDhakaRickshaw(hoodColors[idx % hoodColors.length]);
-    else if (sp.kind === 'cng') vg = createDhakaCNG();
-    else if (sp.kind === 'bus') vg = createDhakaVehicle(true, idx % 2 === 0 ? 0xc9352b : 0x2467a8);
-    else vg = createDhakaVehicle(false, idx % 2 === 0 ? 0xebeef2 : 0x354354);
+    const vg =
+      sp.kind === 'cng'
+        ? createDhakaCNG(mats)
+        : createDhakaVehicle(sp.kind === 'bus', sp.kind === 'bus' ? (idx % 2 === 0 ? 0xb83028 : 0x22609e) : (idx % 2 === 0 ? 0xe4e8ec : 0x2c3846), mats);
 
     vg.position.set(sp.x, 0.02, sp.laneZ);
     if (sp.dir === -1) vg.rotation.y = Math.PI;
@@ -691,8 +590,8 @@ export function buildKakrailNeighborhood(
       laneZ: sp.laneZ,
       dir: sp.dir,
       speed: sp.speed,
-      minX: -140,
-      maxX: 140,
+      minX: -145,
+      maxX: 145,
     });
   });
 

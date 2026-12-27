@@ -2,108 +2,23 @@ import './style.css';
 import * as THREE from 'three';
 import { DhakaAudioEngine } from './engine/audio';
 import { CollisionWorld } from './engine/collision';
+import { DHAKA_ATMOSPHERES, DhakaLightingPipeline } from './engine/lighting';
 import { PlayerController } from './engine/player';
 import { CampusMiniMap } from './ui/minimap';
 import { buildWillesCampusCore } from './world/campusCore';
+import { BotanicalFoliageFactory } from './world/foliage';
 import { buildKakrailNeighborhood } from './world/kakrailContext';
 import { buildLivingSchoolSimulation } from './world/livingSchool';
 import { createCampusMaterials } from './world/materials';
-
-// =========================================================================
-// DHAKA ATMOSPHERE & LIGHTING PRESETS (Morning Shift / Tiffin / Dismissal / Monsoon)
-// =========================================================================
-interface AtmospherePreset {
-  id: string;
-  label: string;
-  icon: string;
-  skyTop: number;
-  skyHorizon: number;
-  fogColor: number;
-  fogDensity: number;
-  sunPos: [number, number, number];
-  sunColor: number;
-  sunIntensity: number;
-  hemiSky: number;
-  hemiGround: number;
-  hemiIntensity: number;
-  isMonsoon: boolean;
-}
-
-const ATMOSPHERES: AtmospherePreset[] = [
-  {
-    id: 'morning',
-    label: 'Morning Shift',
-    icon: '🌅',
-    skyTop: 0x3b7ec9,
-    skyHorizon: 0xd9e8f5,
-    fogColor: 0xd6e5f2,
-    fogDensity: 0.0024,
-    sunPos: [78, 56, 48],
-    sunColor: 0xfff0d4,
-    sunIntensity: 2.35,
-    hemiSky: 0x9ec9f2,
-    hemiGround: 0x6b6052,
-    hemiIntensity: 0.92,
-    isMonsoon: false,
-  },
-  {
-    id: 'tiffin',
-    label: 'Tiffin Break',
-    icon: '☀️',
-    skyTop: 0x2972c4,
-    skyHorizon: 0xcbe2f5,
-    fogColor: 0xcbe0f2,
-    fogDensity: 0.0019,
-    sunPos: [28, 105, 36],
-    sunColor: 0xfffaf0,
-    sunIntensity: 2.65,
-    hemiSky: 0xb0d8fa,
-    hemiGround: 0x7c7366,
-    hemiIntensity: 1.0,
-    isMonsoon: false,
-  },
-  {
-    id: 'dismissal',
-    label: 'Day Dismissal',
-    icon: '🌇',
-    skyTop: 0x2c4b7d,
-    skyHorizon: 0xf2b57c,
-    fogColor: 0xe8b98a,
-    fogDensity: 0.0032,
-    sunPos: [-92, 28, 42],
-    sunColor: 0xffb86b,
-    sunIntensity: 2.25,
-    hemiSky: 0xf0be8e,
-    hemiGround: 0x594538,
-    hemiIntensity: 0.78,
-    isMonsoon: false,
-  },
-  {
-    id: 'monsoon',
-    label: 'Dhaka Monsoon',
-    icon: '🌧️',
-    skyTop: 0x3b4959,
-    skyHorizon: 0x8b98a6,
-    fogColor: 0x8492a0,
-    fogDensity: 0.0056,
-    sunPos: [30, 65, 30],
-    sunColor: 0xcbd8e6,
-    sunIntensity: 1.1,
-    hemiSky: 0x8fa0b2,
-    hemiGround: 0x454a50,
-    hemiIntensity: 0.95,
-    isMonsoon: true,
-  },
-];
 
 // =========================================================================
 // QUICK-TELEPORT NOSTALGIA LANDMARKS (1:1 Coordinates)
 // =========================================================================
 const TELEPORTS: Record<string, { pos: THREE.Vector3; yaw: number; pitch: number; label: string }> = {
   gate: {
-    pos: new THREE.Vector3(-13.2, 0.04, 55.2),
+    pos: new THREE.Vector3(-13.2, 0.04, 55.4),
     yaw: 0.0,
-    pitch: 0.15,
+    pitch: 0.14,
     label: 'Kakrail Main Gate',
   },
   courtyard: {
@@ -150,40 +65,15 @@ const TELEPORTS: Record<string, { pos: THREE.Vector3; yaw: number; pitch: number
   },
 };
 
-function createSkyDome(): { mesh: THREE.Mesh; uniforms: { topColor: { value: THREE.Color }; bottomColor: { value: THREE.Color } } } {
-  const uniforms = {
-    topColor: { value: new THREE.Color(0x3b7ec9) },
-    bottomColor: { value: new THREE.Color(0xd9e8f5) },
-  };
-  const mat = new THREE.ShaderMaterial({
-    uniforms,
-    side: THREE.BackSide,
-    depthWrite: false,
-    vertexShader: `
-      varying vec3 vWorldPos;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 topColor;
-      uniform vec3 bottomColor;
-      varying vec3 vWorldPos;
-      void main() {
-        float h = normalize(vWorldPos).y;
-        float t = pow(max(h, 0.0), 0.58);
-        gl_FragColor = vec4(mix(bottomColor, topColor, t), 1.0);
-      }
-    `,
-  });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(320, 24, 16), mat);
-  return { mesh, uniforms };
-}
-
 function getZoneDescription(pos: THREE.Vector3): { title: string; sub: string; inClassroom: boolean } {
-  const fl = pos.y >= 39 ? '12F Roof' : pos.y >= 19 ? '6F Roof' : pos.y >= 4.6 && pos.z > 42 ? 'Bridge Deck' : `Floor ${Math.max(1, Math.round(pos.y / 3.4) + 1)}`;
+  const fl =
+    pos.y >= 39
+      ? '12F Roof'
+      : pos.y >= 19
+        ? '6F Roof'
+        : pos.y >= 4.6 && pos.z > 42
+          ? 'Bridge Deck'
+          : `Floor ${Math.max(1, Math.round(pos.y / 3.4) + 1)}`;
 
   if (pos.y >= 39.5 && pos.x < -20 && pos.z > 10) {
     return { title: '12th Floor Panoramic Rooftop', sub: 'Overlooking Kakrail, Razmoni & Segunbagicha • Roof', inClassroom: false };
@@ -195,7 +85,7 @@ function getZoneDescription(pos: THREE.Vector3): { title: string; sub: string; i
     return { title: 'Kakrail Road & Main Gate Frontage', sub: '85 Bir Uttam Samsul Alam Sarak • Near Segunbagicha', inClassroom: false };
   }
   if (pos.x >= -34 && pos.x <= -24.5 && pos.z >= 11 && pos.z <= 41) {
-    return { title: '12-Story New Academic Tower', sub: `Active Classrooms & Labs • ${fl}`, inClassroom: true };
+    return { title: '12-Story New Academic Tower', sub: `Classrooms & Labs • ${fl}`, inClassroom: true };
   }
   if (pos.x >= -36 && pos.x <= -24.5 && pos.z >= -15 && pos.z <= 11) {
     return { title: 'Willes Administrative Building', sub: 'Heritage Maroon Office • Est. 1956', inClassroom: true };
@@ -215,9 +105,6 @@ function getZoneDescription(pos: THREE.Vector3): { title: string; sub: string; i
   return { title: 'Central Courtyard & Playground', sub: `Willes Little Flower Campus (1:1) • ${fl}`, inClassroom: false };
 }
 
-// =========================================================================
-// BOOTSTRAP THE 1:1 WILLES LITTLE FLOWER 3D WORLD
-// =========================================================================
 function boot(): void {
   const root = document.getElementById('canvas-root')!;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -226,42 +113,22 @@ function boot(): void {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 0.96;
   root.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const fog = new THREE.FogExp2(0xd6e5f2, 0.0024);
-  scene.fog = fog;
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.12, 650);
 
-  const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.12, 460);
+  // Physical Sky + Live HDR IBL Reflections + 4K Shadows + Subtle Bloom Post-Processing!
+  const lighting = new DhakaLightingPipeline(renderer, scene, camera);
 
-  // Sky Dome & Lighting Rig
-  const sky = createSkyDome();
-  scene.add(sky.mesh);
-
-  const hemiLight = new THREE.HemisphereLight(0x9ec9f2, 0x6b6052, 0.92);
-  scene.add(hemiLight);
-
-  const sunLight = new THREE.DirectionalLight(0xfff0d4, 2.35);
-  sunLight.position.set(78, 56, 48);
-  sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 230;
-  const d = 82;
-  sunLight.shadow.camera.left = -d;
-  sunLight.shadow.camera.right = d;
-  sunLight.shadow.camera.top = d;
-  sunLight.shadow.camera.bottom = -d;
-  sunLight.shadow.bias = -0.00045;
-  scene.add(sunLight);
-
-  // Build Materials, Collision Engine, Audio, 1:1 Campus Core, 1:1 Kakrail Context & Living School!
+  // Shared PBR Materials, Botanical Alpha-Cutout Foliage, Collision & Spatial Dhaka Audio
   const mats = createCampusMaterials();
+  const foliage = new BotanicalFoliageFactory();
   const collision = new CollisionWorld();
   const audio = new DhakaAudioEngine();
 
-  // DOM References
+  // DOM Elements
   const splash = document.getElementById('splash-screen')!;
   const hud = document.getElementById('hud')!;
   const enterBtn = document.getElementById('enter-btn')!;
@@ -305,7 +172,7 @@ function boot(): void {
 
   let player!: PlayerController;
 
-  const campusArtifacts = buildWillesCampusCore(scene, mats, collision, {
+  const campusArtifacts = buildWillesCampusCore(scene, mats, foliage, collision, {
     onSitSeat: (seat) => {
       player.sitAt(seat);
       showToast(`Seated in ${seat.label} — Press W or E to stand up`);
@@ -317,21 +184,18 @@ function boot(): void {
     },
   });
 
-  const traffic = buildKakrailNeighborhood(scene, mats, collision, showInfoModal);
+  const traffic = buildKakrailNeighborhood(scene, mats, foliage, collision, showInfoModal);
 
   const living = buildLivingSchoolSimulation(
     scene,
     collision,
     campusArtifacts.fans,
-    campusArtifacts.teacherSpots,
-    campusArtifacts.studentSeatTransforms,
     campusArtifacts.flagMesh,
     campusArtifacts.fountainOrigin,
     traffic,
     mats.courtyardConcrete
   );
 
-  // Player Controller
   player = new PlayerController(
     camera,
     renderer.domElement,
@@ -354,7 +218,6 @@ function boot(): void {
     }
   );
 
-  // Live 1:1 OSM Mini-Map
   const minimapCanvas = document.getElementById('minimap-canvas') as HTMLCanvasElement;
   const minimap = new CampusMiniMap(minimapCanvas, (wx, wz) => {
     const gy = collision.getGroundHeight(wx, wz, 0.2);
@@ -362,21 +225,11 @@ function boot(): void {
     showToast(`Teleported to (${wx.toFixed(0)}m, ${wz.toFixed(0)}m) on 1:1 Map`);
   });
 
-  // Atmosphere Switcher
   let atmoIndex = 0;
   const applyAtmosphere = (idx: number) => {
-    atmoIndex = idx % ATMOSPHERES.length;
-    const a = ATMOSPHERES[atmoIndex];
-    sky.uniforms.topColor.value.setHex(a.skyTop);
-    sky.uniforms.bottomColor.value.setHex(a.skyHorizon);
-    fog.color.setHex(a.fogColor);
-    fog.density = a.fogDensity;
-    sunLight.position.set(...a.sunPos);
-    sunLight.color.setHex(a.sunColor);
-    sunLight.intensity = a.sunIntensity;
-    hemiLight.color.setHex(a.hemiSky);
-    hemiLight.groundColor.setHex(a.hemiGround);
-    hemiLight.intensity = a.hemiIntensity;
+    atmoIndex = idx % DHAKA_ATMOSPHERES.length;
+    const a = DHAKA_ATMOSPHERES[atmoIndex];
+    lighting.applyPreset(a);
     weatherIcon.textContent = a.icon;
     weatherLabel.textContent = a.label;
   };
@@ -384,7 +237,7 @@ function boot(): void {
 
   btnWeather.addEventListener('click', () => {
     applyAtmosphere(atmoIndex + 1);
-    showToast(`Dhaka Atmosphere: ${ATMOSPHERES[atmoIndex].label}`);
+    showToast(`Dhaka Atmosphere: ${DHAKA_ATMOSPHERES[atmoIndex].label}`);
   });
 
   btnFly.addEventListener('click', () => {
@@ -405,7 +258,6 @@ function boot(): void {
     audioIcon.textContent = m ? '🔇' : '🔊';
   });
 
-  // Teleport Bar Buttons
   const tpButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.tp-btn'));
   const goToLandmark = (key: string) => {
     const tp = TELEPORTS[key];
@@ -417,14 +269,8 @@ function boot(): void {
     tpButtons.forEach((b) => b.classList.toggle('active', b.dataset.tp === key));
     showToast(`📍 ${tp.label}`);
   };
+  tpButtons.forEach((b) => b.addEventListener('click', () => b.dataset.tp && goToLandmark(b.dataset.tp)));
 
-  tpButtons.forEach((b) => {
-    b.addEventListener('click', () => {
-      if (b.dataset.tp) goToLandmark(b.dataset.tp);
-    });
-  });
-
-  // Floor Picker (12-Story Academic Tower / Blue Building instant floor jump)
   const floorBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.fp-btn'));
   floorBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -452,13 +298,12 @@ function boot(): void {
     });
   });
 
-  // Keyboard shortcuts
   const tpOrder = ['gate', 'courtyard', 'shaheed', 'classroom', 'canteen', 'fountain', 'overbridge', 'rooftop'];
   window.addEventListener('keydown', (e) => {
     if (!splash.classList.contains('fade-out')) return;
     if (e.code === 'KeyT') {
       applyAtmosphere(atmoIndex + 1);
-      showToast(`Dhaka Atmosphere: ${ATMOSPHERES[atmoIndex].label}`);
+      showToast(`Dhaka Atmosphere: ${DHAKA_ATMOSPHERES[atmoIndex].label}`);
     } else if (e.code === 'KeyF') {
       btnFly.click();
     } else if (e.code === 'KeyB') {
@@ -471,7 +316,6 @@ function boot(): void {
     }
   });
 
-  // Enter Campus Splash Screen Handler (also auto-shows touch controls on mobile!)
   let entered = false;
   const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   enterBtn.addEventListener('click', () => {
@@ -484,14 +328,13 @@ function boot(): void {
     if (!isTouchDevice) player.requestLock();
   });
 
-  // Resize Handling
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    lighting.resize(window.innerWidth, window.innerHeight);
   });
 
-  // Expose quick diagnostic helper for verification & screenshots
   (window as unknown as Record<string, unknown>).__willes = {
     goTo: goToLandmark,
     setWeather: (i: number) => applyAtmosphere(i),
@@ -503,7 +346,6 @@ function boot(): void {
     getPos: () => ({ x: player.position.x, y: player.position.y, z: player.position.z }),
   };
 
-  // Main 60 FPS Render Loop
   const clock = new THREE.Clock();
   let lastHudTick = 0;
 
@@ -513,7 +355,6 @@ function boot(): void {
     const elapsed = clock.getElapsedTime();
 
     if (!entered) {
-      // Cinematic gentle orbit preview around the Main Gate & Courtyard while on Splash Screen!
       const angle = elapsed * 0.12;
       camera.position.set(
         -11 + Math.sin(angle) * 26,
@@ -525,10 +366,10 @@ function boot(): void {
       player.update(dt);
     }
 
-    const isMonsoon = ATMOSPHERES[atmoIndex].isMonsoon;
+    const isMonsoon = DHAKA_ATMOSPHERES[atmoIndex].isMonsoon;
     living.update(dt, elapsed, player.position, isMonsoon);
+    lighting.update(elapsed);
 
-    // Update zone HUD, spatial audio, and 1:1 mini-map at 15 Hz
     if (elapsed - lastHudTick > 0.066) {
       lastHudTick = elapsed;
       const zInfo = getZoneDescription(player.position);
@@ -540,7 +381,7 @@ function boot(): void {
       }
     }
 
-    renderer.render(scene, camera);
+    lighting.render();
   }
 
   animate();
